@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cook with me</title>
+<meta name="claude:search" content="A voice-guided cooking helper for Kerala pepper chicken. It reads one step at a time aloud, listens for words such as next, back and repeat, runs step timers with beeps and keeps a test log.">
+<style>
+:root{--bg:#f3f4f1;--fg:#171b18;--mut:#5d665f;--card:#fff;--acc:#1d5a43;--on:#fff;--tint:#e3eee8;--line:#dde1dc}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1311;--fg:#eef2ef;--mut:#9aa59e;--card:#181e1b;--acc:#6cc7a0;--on:#0b1a13;--tint:#1e2d26;--line:#2a332e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 16px 130px}
+header{text-align:center;padding:6px 0 4px}
+.kicker{color:var(--acc);font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+h1{font:700 30px/1.15 ui-serif,Georgia,serif;margin:4px 0 6px}
+h2{font-size:17px;margin:0}
+.mut{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:14px;padding:12px 10px;min-height:52px}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+.wide{width:100%;margin:6px 0}
+#status{text-align:center;margin:6px 0}
+.track{height:5px;background:var(--line);border-radius:3px;margin:8px 0 14px;overflow:hidden}#bar{height:100%;background:var(--acc);width:0}
+#count{text-transform:uppercase;letter-spacing:.1em;font-size:12px;font-weight:700}
+#title{font:700 25px/1.2 ui-serif,Georgia,serif;margin:0 0 10px}
+#heat{display:inline-block;background:var(--tint);color:var(--acc);font-weight:700;font-size:15px;padding:4px 12px;border-radius:20px;margin-bottom:10px}
+#heat:empty{display:none}
+#body{font-size:21px}
+#cue{border-left:3px solid var(--acc);padding-left:12px;margin:14px 0 0}#cue:empty{display:none}
+#timer{font-size:40px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+nav div{max-width:536px;margin:auto;display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px}
+nav button{min-height:64px}
+figure{margin:12px 0 0}figcaption{color:var(--mut);font-size:14px}
+img{width:100%;border-radius:14px;margin-top:6px;display:block}img[hidden]{display:none}
+#hero img{aspect-ratio:4/3;object-fit:cover}#hero figure:has(img[hidden]){border:2px dashed var(--line);border-radius:18px;padding:36px 12px 24px;text-align:center}.prow label{color:var(--acc)}
+.prow{display:flex;justify-content:center;gap:24px;font-size:14px;padding:8px 0}.prow label{text-decoration:underline}
+summary{font-weight:700;cursor:pointer}
+ul{list-style:none;padding:0;margin:8px 0}li{cursor:pointer;flex-wrap:wrap;display:flex;justify-content:space-between;gap:12px;padding:8px;border-bottom:1px solid var(--line)}
+li.now{background:var(--tint);font-weight:700;border-radius:10px}a.buy{width:100%;padding:8px 0 2px;font-weight:700}a.buy[hidden]{display:none}li.got{color:var(--mut);text-decoration:line-through}
+a{color:var(--acc)}
+input[type=text],select{font:inherit;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+input[type=text]{width:100%}
+pre{white-space:pre-wrap;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Cook with me</div>
+  <h1>Kerala Pepper Chicken</h1>
+  <div class="mut">Semi-dry · serves 2 · 45 min plus 30 min marinating<br>About 400 kcal and 35–40 g protein per serving (estimate)</div>
+</header>
+<div id="hero"></div>
+<button class="wide" id="fav">Add to favourites</button>
+<button class="main wide" id="go">Start cooking and listening</button>
+<div id="status" class="mut">Tap Start, then talk.</div>
+<div id="diag" class="mut"></div>
+<div class="card">
+  <div class="mut" id="count"></div>
+  <div class="track"><div id="bar"></div></div>
+  <div id="title"></div>
+  <div id="heat"></div>
+  <div id="body"></div>
+  <p class="mut" id="cue"></p>
+  <div id="pics"></div>
+  <div id="timer"></div>
+</div>
+<details class="card" open><summary>Ingredients</summary><ul id="ings"></ul><div class="mut">Missing something? Tap the ingredient to buy it.<br>Also: iron pan, lid, spatula, mixing bowl, knife, board, something to crush with.</div></details>
+<div id="answer" hidden></div><form id="ask" hidden><input id="q"></form>
+<details class="card"><summary>Voice help and settings</summary>
+<p class="mut">Say: next or done, back, repeat, how much, how do I know, start timer, time left, stop, start over.</p>
+<p><button type="button" id="try">Hear the voice</button> <select id="voice" hidden><option value="clips">clips</option></select></p>
+<label class="mut"><input type="checkbox" id="mute"> Do not read aloud</label>
+<button class="wide" id="copy">Copy test log</button><pre id="log"></pre>
+<div class="mut">Web version 1</div></details>
+</main>
+<nav><div><button id="back">Back</button><button id="rep">Repeat</button><button id="next" class="main">Next</button></div></nav>
+<script>
+const CLIPS={"Step 1. Black peppercorns. One and a half teaspoons, after crushing. Crush them coarsely. They should look like grit, not flour.": "50e4922a9e.mp3", "One and a half teaspoons, after crushing. Crush them coarsely.": "5cbec38ef4.mp3", "They should look like grit, not flour.": "d25e354407.mp3", "Step 2. Ginger. 15 grams, about a thumb length. Peel it and chop it roughly. ": "6fd4843aa1.mp3", "15 grams, about a thumb length. Peel it and chop it roughly.": "5cc488e82a.mp3", "Carry on when the action is complete.": "6adf7a193a.mp3", "Step 3. Garlic. 8 cloves. Peel them and crush them with the ginger into a rough paste. ": "cd78b1467d.mp3", "8 cloves. Peel them and crush them with the ginger into a rough paste.": "f9f6252bc9.mp3", "Step 4. Chicken. 500 grams, curry cut, skinless. Put it in the mixing bowl. Wash your hands after handling it.": "d6e8ea424f.mp3", "500 grams, curry cut, skinless. Put it in the mixing bowl.": "3a7b2932f3.mp3", "Wash your hands after handling it.": "4c639c2925.mp3", "Step 5. Marinate: turmeric and salt. To the chicken add half a teaspoon turmeric, half a teaspoon of the crushed pepper, 1 teaspoon salt and half the ginger garlic paste. Mix well, cover and keep in the fridge. Leave it for 30 minutes. Carry on with the prep meanwhile. Say start timer when you begin.": "31d523bf52.mp3", "To the chicken add half a teaspoon turmeric, half a teaspoon of the crushed pepper, 1 teaspoon salt and half the ginger garlic paste. Mix well, cover and keep in the fridge.": "9b005077a7.mp3", "Leave it for 30 minutes. Carry on with the prep meanwhile.": "21f1636f65.mp3", "Timer started for 30 minutes ": "0096f79526.mp3", "Time guide is up for Marinate: turmeric and salt. Leave it for 30 minutes. Carry on with the prep meanwhile.": "cefa781e09.mp3", "Step 6. Shallots. 150 grams, or 1 large onion. Peel and slice thinly. ": "80f7f27412.mp3", "150 grams, or 1 large onion. Peel and slice thinly.": "1ad4899f9d.mp3", "Step 7. Green chillies. 2 chillies. Slit them down the middle. ": "ed951da854.mp3", "2 chillies. Slit them down the middle.": "791dc1819d.mp3", "Step 8. Curry leaves. 2 sprigs. Strip the leaves off the stems. ": "10ce85b18b.mp3", "2 sprigs. Strip the leaves off the stems.": "7db22311e9.mp3", "Step 9. Coriander powder. 2 teaspoons. Put it in a small cup. ": "59fe5f7105.mp3", "2 teaspoons. Put it in a small cup.": "5f92d7fee8.mp3", "Step 10. Kashmiri chilli powder. 1 teaspoon. Add it to the same cup. ": "3b15df2f35.mp3", "1 teaspoon. Add it to the same cup.": "11ca6fd62e.mp3", "Step 11. Fennel powder. Half a teaspoon. Add it to the cup. ": "4f2c9d1bc9.mp3", "Half a teaspoon. Add it to the cup.": "9ff351eaaf.mp3", "Step 12. Garam masala. Half a teaspoon. Add it to the cup and mix. ": "517901c053.mp3", "Half a teaspoon. Add it to the cup and mix.": "87dc37cdcd.mp3", "Step 13. Coconut oil. One and a half tablespoons. Keep it by the stove. ": "287dedaee8.mp3", "One and a half tablespoons. Keep it by the stove.": "c58546eaa1.mp3", "Step 14. Water. 60 ml, or 4 tablespoons. Keep it by the stove with the lid. Wash your board and knife. Prep is over.": "fd5e67afff.mp3", "60 ml, or 4 tablespoons. Keep it by the stove with the lid.": "c0221eed3c.mp3", "Wash your board and knife. Prep is over.": "0ff7029d9f.mp3", "Step 15. Heat the pan. 1000 W, about 2 minutes. Check the chicken has had its 30 minutes. Then put the dry pan on. Ready when a drop of water sizzles and vanishes. Say start timer when you begin.": "cf419c3f70.mp3", "Check the chicken has had its 30 minutes. Then put the dry pan on.": "0df219c53c.mp3", "Ready when a drop of water sizzles and vanishes.": "1ebdfb4c67.mp3", "1000 W, about 2 minutes": "f130fd0adc.mp3", "Timer started for 2 minutes ": "e5c16b93eb.mp3", "Time guide is up for Heat the pan. Ready when a drop of water sizzles and vanishes.": "16c44e060c.mp3", "Step 16. Add the oil. 800 W, about 30 seconds. Add one and a half tablespoons coconut oil. It turns clear and smells of coconut. If it smokes, lift the pan off for a minute. Say start timer when you begin.": "5c3397d9fb.mp3", "Add one and a half tablespoons coconut oil.": "01a31f58b1.mp3", "It turns clear and smells of coconut. If it smokes, lift the pan off for a minute.": "93664d562c.mp3", "800 W, about 30 seconds": "06941c8ae2.mp3", "Timer started for 30 seconds": "8f32a9dae7.mp3", "Time guide is up for Add the oil. It turns clear and smells of coconut. If it smokes, lift the pan off for a minute.": "f6843f9b14.mp3", "Step 17. Curry leaves and chillies. 800 W, 20 seconds. Add half the curry leaves and the 2 chillies. Stand back a little. They crackle and smell sharp and fresh. Say start timer when you begin.": "fbc3de0534.mp3", "Add half the curry leaves and the 2 chillies. Stand back a little.": "e99925b7aa.mp3", "They crackle and smell sharp and fresh.": "aaa6d8b5bb.mp3", "800 W, 20 seconds": "926352aeb5.mp3", "Timer started for 20 seconds": "1e8bb4a735.mp3", "Time guide is up for Curry leaves and chillies. They crackle and smell sharp and fresh.": "5914eb2fbe.mp3", "Step 18. Fry the shallots. 800 W, 6 to 8 minutes. Add 150 g sliced shallots. Stir every 30 seconds. Move on when soft, light golden and sweet smelling. Say start timer when you begin.": "af652e40ad.mp3", "Add 150 g sliced shallots. Stir every 30 seconds.": "42ee3e558b.mp3", "Move on when soft, light golden and sweet smelling.": "119a7bdd58.mp3", "800 W, 6 to 8 minutes": "c30bfeaaff.mp3", "Timer started for 6 minutes ": "56c906c623.mp3", "Time guide is up for Fry the shallots. Move on when soft, light golden and sweet smelling.": "31ab0ec124.mp3", "Step 19. Ginger and garlic. 800 W, 1 minute. Add the rest of the paste. Stir all the time. Move on when the raw, sharp smell has gone. Say start timer when you begin.": "814f27cc9d.mp3", "Add the rest of the paste. Stir all the time.": "b9c9b8901d.mp3", "Move on when the raw, sharp smell has gone.": "04081f0668.mp3", "800 W, 1 minute": "3648317479.mp3", "Timer started for 1 minute ": "fd177699c1.mp3", "Time guide is up for Ginger and garlic. Move on when the raw, sharp smell has gone.": "3fcd9ae2ad.mp3", "Step 20. Spices. 500 W, 30 to 40 seconds. Add the cup of spice powders. Stir without stopping. Colour deepens and it smells warm. If it sticks or smells burnt, add 1 tablespoon water at once. Say start timer when you begin.": "37f7b019f0.mp3", "Add the cup of spice powders. Stir without stopping.": "8eda51f0f6.mp3", "Colour deepens and it smells warm. If it sticks or smells burnt, add 1 tablespoon water at once.": "693963fda1.mp3", "500 W, 30 to 40 seconds": "ce05602a7b.mp3", "Time guide is up for Spices. Colour deepens and it smells warm. If it sticks or smells burnt, add 1 tablespoon water at once.": "b161b09410.mp3", "Step 21. Add the chicken. 1200 W, 4 to 5 minutes. Add the 500 g chicken. Turn and mix so the masala coats every piece. Steady sizzle. Move on when no raw pink shows outside. Say start timer when you begin.": "842d7dd0c8.mp3", "Add the 500 g chicken. Turn and mix so the masala coats every piece.": "469ee7985b.mp3", "Steady sizzle. Move on when no raw pink shows outside.": "5f758e1dfc.mp3", "1200 W, 4 to 5 minutes": "2f9bbfb19d.mp3", "Timer started for 4 minutes ": "e7eb32b770.mp3", "Time guide is up for Add the chicken. Steady sizzle. Move on when no raw pink shows outside.": "48acd8b476.mp3", "Step 22. Cover and cook. 600 W, 15 to 18 minutes. Add the rest of the 60 ml water and cover. Stir every 5 minutes. Soft bubbling. If dry or catching, add 2 tablespoons water. Say start timer when you begin.": "0cf7c8b1a9.mp3", "Add the rest of the 60 ml water and cover. Stir every 5 minutes.": "281f476900.mp3", "Soft bubbling. If dry or catching, add 2 tablespoons water.": "977110cee0.mp3", "600 W, 15 to 18 minutes": "6219940c9a.mp3", "Timer started for 15 minutes ": "8a217e557f.mp3", "Time guide is up for Cover and cook. Soft bubbling. If dry or catching, add 2 tablespoons water.": "b36ceb2a97.mp3", "Step 23. Check the chicken. Cut the thickest piece to the bone. White all through, clear juice, no pink. If not, cover, cook 5 more minutes and check again.": "fc187dbad3.mp3", "Cut the thickest piece to the bone.": "8d53a6c80a.mp3", "White all through, clear juice, no pink. If not, cover, cook 5 more minutes and check again.": "3237d56386.mp3", "Step 24. Dry it off. 1000 W, 5 to 8 minutes, lid off. Stir every minute. Bubbling changes to sizzling. Move on when the masala clings and turns reddish brown. Say start timer when you begin.": "ff153794b8.mp3", "Stir every minute.": "bafb603f7c.mp3", "Bubbling changes to sizzling. Move on when the masala clings and turns reddish brown.": "e0968b9704.mp3", "1000 W, 5 to 8 minutes, lid off": "471c36ec88.mp3", "Timer started for 5 minutes ": "156a0e4d60.mp3", "Time guide is up for Dry it off. Bubbling changes to sizzling. Move on when the masala clings and turns reddish brown.": "8478e1c272.mp3", "Step 25. Pepper finish. 500 W, 1 minute. Add 1 teaspoon crushed pepper and the remaining curry leaves. Stir. Pepper smell rises strongly. Taste and add a pinch of salt if flat. Say start timer when you begin.": "695dbe78a8.mp3", "Add 1 teaspoon crushed pepper and the remaining curry leaves. Stir.": "56f09e537f.mp3", "Pepper smell rises strongly. Taste and add a pinch of salt if flat.": "cf13fa4d8a.mp3", "500 W, 1 minute": "c2f8177675.mp3", "Time guide is up for Pepper finish. Pepper smell rises strongly. Taste and add a pinch of salt if flat.": "2e88145249.mp3", "Step 26. Switch off. Off. Move the chicken to a serving bowl straightaway. Rest for 5 minutes. The iron pan keeps cooking it if you leave it there. Say start timer when you begin.": "6a21389034.mp3", "Move the chicken to a serving bowl straightaway. Rest for 5 minutes.": "608340de18.mp3", "The iron pan keeps cooking it if you leave it there.": "3f918f71ab.mp3", "Off": "d15305d7a4.mp3", "Time guide is up for Switch off. The iron pan keeps cooking it if you leave it there.": "7c6e5ba353.mp3", "That was the last step. Enjoy your meal.": "a26e23b3a4.mp3", "This step has no timer.": "eebbcd574b.mp3", "No timer is running.": "017518737a.mp3", "Tap that ingredient on the screen to search Instamart.": "598cdb13d3.mp3", "Two chillies. Slit them down the middle.": "48b9c18a44.mp3"};
+// [ingredient, quantity, first prep step, last prep step]
+const ING=[["Black peppercorns","1½ tsp crushed",0,0],["Ginger","15 g",1,1],["Garlic","8 cloves",2,2],["Chicken, curry cut","500 g",3,3],["Turmeric","½ tsp",4,4],["Salt","1 tsp",4,4],["Shallots (or 1 large onion)","150 g",5,5],["Green chillies","2",6,6],["Curry leaves","2 sprigs",7,7],["Coriander powder","2 tsp",8,8],["Kashmiri chilli powder","1 tsp",9,9],["Fennel powder","½ tsp",10,10],["Garam masala","½ tsp",11,11],["Coconut oil","1½ tbsp",12,12],["Water","60 ml",13,13]];
+const BUY=['whole black pepper','ginger','garlic','chicken curry cut skinless','turmeric powder','salt','shallots','green chilli','curry leaves','coriander powder','kashmiri chilli powder','fennel powder','garam masala','coconut oil',''];
+// [title, heat, what to do, cue, seconds]
+const S=[
+["Black peppercorns","","One and a half teaspoons, after crushing. Crush them coarsely.","They should look like grit, not flour.",0],
+["Ginger","","15 grams, about a thumb length. Peel it and chop it roughly.","",0],
+["Garlic","","8 cloves. Peel them and crush them with the ginger into a rough paste.","",0],
+["Chicken","","500 grams, curry cut, skinless. Put it in the mixing bowl.","Wash your hands after handling it.",0],
+["Marinate: turmeric and salt","","To the chicken add half a teaspoon turmeric, half a teaspoon of the crushed pepper, 1 teaspoon salt and half the ginger garlic paste. Mix well, cover and keep in the fridge.","Leave it for 30 minutes. Carry on with the prep meanwhile.",1800],
+["Shallots","","150 grams, or 1 large onion. Peel and slice thinly.","",0],
+["Green chillies","","2 chillies. Slit them down the middle.","",0],
+["Curry leaves","","2 sprigs. Strip the leaves off the stems.","",0],
+["Coriander powder","","2 teaspoons. Put it in a small cup.","",0],
+["Kashmiri chilli powder","","1 teaspoon. Add it to the same cup.","",0],
+["Fennel powder","","Half a teaspoon. Add it to the cup.","",0],
+["Garam masala","","Half a teaspoon. Add it to the cup and mix.","",0],
+["Coconut oil","","One and a half tablespoons. Keep it by the stove.","",0],
+["Water","","60 ml, or 4 tablespoons. Keep it by the stove with the lid.","Wash your board and knife. Prep is over.",0],
+["Heat the pan","1000 W, about 2 minutes","Check the chicken has had its 30 minutes. Then put the dry pan on.","Ready when a drop of water sizzles and vanishes.",120],
+["Add the oil","800 W, about 30 seconds","Add one and a half tablespoons coconut oil.","It turns clear and smells of coconut. If it smokes, lift the pan off for a minute.",30],
+["Curry leaves and chillies","800 W, 20 seconds","Add half the curry leaves and the 2 chillies. Stand back a little.","They crackle and smell sharp and fresh.",20],
+["Fry the shallots","800 W, 6 to 8 minutes","Add 150 g sliced shallots. Stir every 30 seconds.","Move on when soft, light golden and sweet smelling.",360],
+["Ginger and garlic","800 W, 1 minute","Add the rest of the paste. Stir all the time.","Move on when the raw, sharp smell has gone.",60],
+["Spices","500 W, 30 to 40 seconds","Add the cup of spice powders. Stir without stopping.","Colour deepens and it smells warm. If it sticks or smells burnt, add 1 tablespoon water at once.",30],
+["Add the chicken","1200 W, 4 to 5 minutes","Add the 500 g chicken. Turn and mix so the masala coats every piece.","Steady sizzle. Move on when no raw pink shows outside.",240],
+["Cover and cook","600 W, 15 to 18 minutes","Add the rest of the 60 ml water and cover. Stir every 5 minutes.","Soft bubbling. If dry or catching, add 2 tablespoons water.",900],
+["Check the chicken","","Cut the thickest piece to the bone.","White all through, clear juice, no pink. If not, cover, cook 5 more minutes and check again.",0],
+["Dry it off","1000 W, 5 to 8 minutes, lid off","Stir every minute.","Bubbling changes to sizzling. Move on when the masala clings and turns reddish brown.",300],
+["Pepper finish","500 W, 1 minute","Add 1 teaspoon crushed pepper and the remaining curry leaves. Stir.","Pepper smell rises strongly. Taste and add a pinch of salt if flat.",60],
+["Switch off","Off","Move the chicken to a serving bowl straightaway. Rest for 5 minutes.","The iron pan keeps cooking it if you leave it there.",300]
+];
+const PIC={"Black peppercorns":"coarsely crushed black pepper","Ginger":"roughly chopped ginger","Garlic":"ginger garlic coarse paste mortar","Marinate: turmeric and salt":"turmeric marinated chicken curry cut","Shallots":"thinly sliced shallots","Green chillies":"slit green chilli","Curry leaves":"curry leaves stripped from stem","Garam masala":"mixed indian spice powders in small bowl","Heat the pan":"water droplet sizzling on iron pan","Curry leaves and chillies":"curry leaves green chilli sizzling in coconut oil","Fry the shallots":"light golden fried shallots in pan","Ginger and garlic":"sauteing ginger garlic paste with shallots","Spices":"masala powders roasting in pan dark not burnt","Add the chicken":"chicken coated in masala searing in pan no pink","Cover and cook":"kerala chicken simmering in masala","Check the chicken":"cooked chicken cut to bone white inside","Dry it off":"kerala chicken masala dry reddish brown iron pan","Pepper finish":"kerala pepper chicken curry leaves close up","Switch off":"kerala pepper chicken semi dry served bowl"};
+const DISH='kerala pepper chicken semi dry';
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let i=Math.min(+store.get('step2')||0,S.length-1),timerEnd=0,timerStep=-1,listening=false,speaking=false,rec=null,ac=null,sample=null,lines=[],fails=0,openIng=-1,turn=0,tts=null;
+function log(m){lines.push(new Date().toLocaleTimeString('en-GB')+' '+m);lines=lines.slice(-80);$('log').textContent=lines.join('\n')}
+let dMic='not started',dVoice='not used yet',dHeard='nothing yet';
+function diag(){$('diag').textContent='Mic: '+dMic+' · Voice: '+dVoice+' · Heard: '+dHeard}
+function status(m){$('status').textContent=m}
+function beep(n,f){if(!ac)return;for(let k=0;k<n;k++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+k*.22;o.frequency.value=f;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.14)}}
+function show(){const [t,h,d,c]=S[i];$('count').textContent='Step '+(i+1)+' of '+S.length;$('title').textContent=t;$('heat').textContent=h;$('body').textContent=d;$('cue').textContent=c;store.set('step2',i);
+  const boxes=[];if(PIC[t])boxes.push(picBox('How it should look',t,PIC[t]));$('pics').replaceChildren(...boxes);$('bar').style.width=((i+1)/S.length*100)+'%';
+  $('ings').replaceChildren(...ING.map(([n,q,a,b],k)=>{const li=document.createElement('li'),x=document.createElement('span'),y=document.createElement('span');x.textContent=n;y.textContent=q;li.append(x,y);if(BUY[k]){const l=document.createElement('a');l.textContent='Buy on Swiggy Instamart';l.className='buy';l.href='https://www.swiggy.com/instamart/search?query='+encodeURIComponent(BUY[k]);l.target='_blank';l.rel='noopener';l.hidden=openIng!==k;li.append(l);li.onclick=e=>{if(e.target===l)return;openIng=openIng===k?-1:k;show()}}li.className=i>b?'got':i>=a?'now':'';return li}))}
+function picBox(label,key,words){
+  const box=document.createElement('figure'),cap=document.createElement('figcaption'),img=document.createElement('img'),row=document.createElement('div'),find=document.createElement('a'),add=document.createElement('label'),f=document.createElement('input');
+  const saved=store.get('pic:'+key);cap.textContent=label;img.alt=label;img.src=saved||'';img.hidden=!saved;
+  find.textContent='Find one';find.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(words);find.target='_blank';find.rel='noopener';
+  f.type='file';f.accept='image/*';f.hidden=true;add.textContent=saved?'Change picture':'Add picture';add.append(f);
+  f.onchange=()=>{const file=f.files[0];if(!file)return;const url=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{const k=Math.min(1,700/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      const d=c.toDataURL('image/jpeg',.75);store.set('pic:'+key,d);img.src=d;img.hidden=false;add.firstChild.textContent='Change picture';if(store.get('pic:'+key)!==d)log('picture not saved, storage full or blocked')};
+    im.onerror=()=>log('could not read picture');im.src=url};
+  row.className='prow';row.append(find,add);box.append(cap,img,row);return box}
+// speech out: stop the mic while talking so it does not hear itself
+function hush(){turn++;speaking=false;hushClip();if(tts)tts.stop();window.speechSynthesis&&speechSynthesis.cancel()}
+const au=new Audio();
+function hushClip(){au.onended=au.onerror=null;au.pause()}
+function say(text){
+  const mine=++turn;
+  if($('mute').checked){listen();return}
+  speaking=true;stopMic();hushClip();window.speechSynthesis&&speechSynthesis.cancel();
+  let done=false;const end=()=>{if(done||mine!==turn)return;done=true;speaking=false;beep(1,880);listen()};
+  const phone=why=>{dVoice='phone ('+(why||'no Claude voice')+')';diag();
+    if(!window.speechSynthesis){end();return}
+    const u=new SpeechSynthesisUtterance(text);u.lang='en-GB';u.rate=.95;
+    u.onend=end;u.onerror=e=>{log('voice error '+e.error);end()};
+    setTimeout(end,3000+text.length*110);speechSynthesis.speak(u);
+  };
+  status('Speaking');
+  if(CLIPS[text]){dVoice='recorded';diag();au.onended=end;au.onerror=()=>phone('clip did not load');au.src='audio/'+CLIPS[text];au.play().catch(e=>{if(mine===turn&&e.name!=='AbortError')phone(e.name)});setTimeout(end,8000+text.length*130);return}
+  const v=$('voice').value;
+  if(tts&&v!=='phone'){
+    setTimeout(end,8000+text.length*130);
+    dVoice='Claude, '+v;diag();tts.speak(text,{voice:v,rate:.95,language:'en'}).then(end,e=>{if(mine!==turn)return;log('Claude voice failed: '+(e&&e.code));phone(e&&e.code)});
+  }else{log('using phone voice');phone(v==='phone'?'chosen':'Claude voice not available')}
+}
+function readStep(){const [t,h,d,c,s]=S[i];say('Step '+(i+1)+'. '+t+'. '+(h?h+'. ':'')+d+' '+c+(s?' Say start timer when you begin.':''))}
+function go(n){i=Math.max(0,Math.min(S.length-1,n));show();readStep()}
+// speech in
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function stopMic(){if(rec){const r=rec;rec=null;r.onend=r.onresult=r.onerror=null;try{r.abort()}catch(e){}}}
+function listen(){
+  if(!listening||speaking){if(!listening)status('Not listening. Buttons still work.');return}
+  if(rec)return;
+  const r=new SR();r.lang='en-IN';r.continuous=true;r.interimResults=false;
+  r.onstart=()=>{dMic='listening';diag();status('Listening')};
+  r.onresult=e=>{fails=0;for(let k=e.resultIndex;k<e.results.length;k++)if(e.results[k].isFinal){const t=e.results[k][0].transcript.trim();log('heard: '+t);dHeard='"'+t+'"';diag();command(t)}};
+  r.onerror=e=>{log('mic error '+e.error);dMic='error, '+e.error;diag();
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){listening=false;stopMic();status('Voice input is not available here. Open this page in Safari and allow the microphone, or use the buttons.');$('go').textContent='Tap to listen again'}
+    else if(e.error!=='no-speech'&&e.error!=='aborted')fails++};
+  r.onend=()=>{if(rec!==r)return;rec=null;log('mic stopped');dMic='off';diag();if(fails>5){listening=false;status('The mic keeps stopping. Tap the top button to restart.');return}setTimeout(listen,300)};
+  rec=r;
+  try{r.start()}catch(e){log('mic start failed '+e.name);dMic='would not start, '+e.name;diag();rec=null;status('Tap the top button to listen again.')}
+}
+function mins(s){const m=Math.floor(s/60),x=s%60;return (m?m+' minute'+(m>1?'s':'')+' ':'')+(x?x+' seconds':'')}
+function command(t){
+  const s=t.toLowerCase().replace(/[.,!?]/g,'').trim();
+  const m=s.match(/^(hey )?(chef|shef|jeff)\b(.*)/);
+  if(m){ask(m[3].trim()||'what should I do now');return}
+  const has=r=>r.test(s);
+  if(has(/^(stop|quiet|stop listening)$/)){hush();if(s==='stop listening'){listening=false;stopMic()}else{timerStep=-1;$('timer').textContent=''}listen();return}
+  if(has(/(don.?t|do not) have|out of|ran out/)){say('Tap that ingredient on the screen to search Instamart.');return}
+  const words={one:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20};
+  const g=s.match(/\bstep (?:number )?(\d+|[a-z]+)( (one|two|three|four|five|six))?$/);
+  if(g){let n=+g[1]||words[g[1]]||0;if(n===20&&g[3])n+=words[g[3]];if(n>=1&&n<=S.length){beep(1,660);go(n-1);return}}
+  if(has(/start over/)){beep(1,660);go(0);return}
+  if(has(/time left|how much time|how long/)){say(timerEnd>Date.now()&&timerStep>=0?mins(Math.ceil((timerEnd-Date.now())/1000))+' left.':S[i][1]||'No timer is running.');return}
+  if(has(/(start|set).*(timer|time)/)){const sec=S[i][4];if(!sec){say('This step has no timer.');return}timerStep=i;timerEnd=Date.now()+sec*1000;beep(2,660);say('Timer started for '+mins(sec));return}
+  if(has(/how much|quantit|ingredient/)){say(S[i][2]);return}
+  if(has(/how (do|will|would) i know|look like|is it (done|ready)/)){say(S[i][3]||'Carry on when the action is complete.');return}
+  if(has(/repeat|again|say that/)){readStep();return}
+  if(has(/\b(back|previous)\b/)&&s.split(' ').length<5){go(i-1);return}
+  if(has(/\b(next|done|ready|finished|over)\b/)&&!has(/^(is|are|how|what|when|why|can|should|not)\b|\bnot\b/)){beep(1,660);if(i===S.length-1)say('That was the last step. Enjoy your meal.');else go(i+1);return}
+  log('not a command');
+}
+async function ask(q){
+  if(!sample){say('I cannot answer questions here. Try next, back or repeat.');return}
+  $('answer').textContent='Thinking about: '+q;say('Let me think.');
+  try{
+    const r=await sample('You are helping a novice cook by voice, mid-recipe, on an induction cooker with an iron pan. Answer in at most three short, plain sentences. Say so if unsure. Food safety comes first.\nRecipe: '+JSON.stringify(S)+'\nThey are on step '+(i+1)+'. Question: '+q,{modelTier:'default',cache:false});
+    $('answer').textContent=r.text;log('answered: '+q);say(r.text);
+  }catch(e){log('answer error '+e.code);$('answer').textContent='Could not get an answer ('+e.code+').';say('Sorry, I could not get an answer.')}
+}
+setInterval(()=>{if(timerStep<0)return;const left=Math.ceil((timerEnd-Date.now())/1000);
+  if(left<=0){const st=timerStep;timerStep=-1;$('timer').textContent='Time up';beep(4,990);setTimeout(()=>say('Time guide is up for '+S[st][0]+'. '+S[st][3]),1000)}
+  else $('timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')},500);
+let lock=null;
+async function awake(){try{lock=await navigator.wakeLock.request('screen');log('screen held awake')}catch(e){log('cannot hold screen awake: '+(e.name||e));$('cue').insertAdjacentText('beforeend',' Screen may sleep: set Auto-Lock to Never while cooking.')}}
+document.addEventListener('visibilitychange',()=>{log('page '+document.visibilityState);if(document.visibilityState==='visible'){if(lock)awake();listen()}});
+$('go').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();fails=0;listening=!!SR;$('go').textContent='Restart listening';stopMic();speaking=false;log('start; recognition '+(SR?'present':'missing'));awake();readStep();if(!SR)status('This browser cannot listen. Use the buttons.')};
+function fav(){const on=store.get('fav:pepper-chicken')==='1';$('fav').textContent=on?'★ In favourites (tap to remove)':'☆ Add to favourites'}
+$('fav').onclick=()=>{store.set('fav:pepper-chicken',store.get('fav:pepper-chicken')==='1'?'0':'1');fav()};fav();
+$('next').onclick=()=>go(i+1);$('back').onclick=()=>go(i-1);$('rep').onclick=readStep;
+$('voice').onchange=()=>store.set('voice',$('voice').value);
+$('try').onclick=()=>say('Two chillies. Slit them down the middle.');
+$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q){ask(q);$('q').value=''}};
+$('copy').onclick=()=>navigator.clipboard.writeText(navigator.userAgent+'\n'+lines.join('\n')).then(()=>$('copy').textContent='Copied',()=>$('copy').textContent='Select the text below instead');
+if(!SR)dMic='this browser cannot listen';diag();
+show();$('hero').replaceChildren(picBox('The finished dish','dish',DISH));
+window.claude&&claude.use('sample').then(s=>sample=s);
+window.claude&&claude.use('tts').then(t=>{tts=t;log('Claude voice '+(t?'available':'not available'))});
+</script>
+</body>
+</html>
